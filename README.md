@@ -82,6 +82,24 @@ that service date. Optional `location=TIPLOC` and
 a specific timetable stop. The API maps TIPLOC to STANOX so a caller can match
 an event to one leg instead of reusing a train-wide latest event at every stop.
 
+The STOMP client sends and expects 15-second heartbeats. It uses durable,
+individually acknowledged subscriptions for both VSTP and TRUST; each frame is
+acknowledged only after it has been processed and persisted. Configure
+`NR_STOMP_CLIENT_ID` to a stable ID unique to this running consumer. If it is
+blank, the Network Rail login is used. Configure distinct
+`NR_STOMP_VSTP_SUBSCRIPTION` and `NR_STOMP_TRUST_SUBSCRIPTION` names for the
+durable subscriptions. If dev and live share one Network Rail login, give each
+instance its own `NR_STOMP_CLIENT_ID` and feed subscription names. Different
+accounts can use the defaults because the client ID defaults to the account
+login.
+
+Transient connection failures retry with exponential backoff from one second
+to a 30-second cap. Explicit authentication and authorization failures are
+logged with separate `failure_class` values and stop the STOMP consumer rather
+than retrying indefinitely; after correcting credentials or feed access,
+restart `syncd`. The web and syncd health endpoints indicate process/database
+health and do not by themselves confirm a current STOMP subscription.
+
 `/api/movements/{trainuid|headcode}/{identifier}/route?date=YYYY-MM-DD` returns
 all retained actual movement reports for an unambiguous service, ordered by
 actual time. Clients can align these STANOX reports to the service's ordered

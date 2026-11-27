@@ -6,14 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 	"uk-rail-schedule-api/internal/schedule"
 
-	gostomp "github.com/go-stomp/stomp/v3"
 	"gorm.io/gorm"
 )
 
@@ -51,82 +48,6 @@ type trustWireMessage struct {
 		VariationStatus    string `json:"variation_status"`
 		TrainTerminated    string `json:"train_terminated"`
 	} `json:"body"`
-}
-
-// ListenForTrustMovements receives the national TRUST topic but persists only
-// ScotRail activations and movement events. It shares the schedule API's DB.
-func ListenForTrustMovements(database *gorm.DB, stompURL, login, password string) {
-	retentionDays := 7
-	if value := os.Getenv("TRUST_MOVEMENT_RETENTION_DAYS"); value != "" {
-		if parsed, err := strconv.Atoi(value); err == nil && parsed > 0 {
-			retentionDays = parsed
-		}
-	}
-	retention := time.Duration(retentionDays) * 24 * time.Hour
-	backoff := time.Second
-	const maxBackoff = time.Minute
-	lastPrune := time.Now()
-
-	for {
-		conn, err := gostomp.Dial("tcp", stompURL,
-			gostomp.ConnOpt.HeartBeat(10*time.Minute, 10*time.Minute),
-			gostomp.ConnOpt.Login(login, password),
-			gostomp.ConnOpt.Header("client-id", "uk-rail-schedule-api-trust-scotrail-v1"),
-		)
-		if err != nil {
-			slog.Warn("TRUST STOMP connection failed; retrying", "retry_after", backoff, "error", err)
-			time.Sleep(backoff)
-			backoff = min(backoff*2, maxBackoff)
-			continue
-		}
-
-		sub, err := conn.Subscribe("/topic/TRAIN_MVT_ALL_TOC", gostomp.AckClientIndividual,
-			gostomp.SubscribeOpt.Header("activemq.subscriptionName", "uk-rail-schedule-api-trust-scotrail-v1"),
-		)
-		if err != nil {
-			slog.Error("TRUST STOMP subscription failed", "error", err)
-			_ = conn.Disconnect()
-			time.Sleep(backoff)
-			backoff = min(backoff*2, maxBackoff)
-			continue
-		}
-		slog.Info("Subscribed to Network Rail TRUST movements", "topic", "TRAIN_MVT_ALL_TOC", "stored_toc_id", scotrailTrustTocID)
-		backoff = time.Second
-
-		for msg := range sub.C {
-			if msg == nil || msg.Err != nil || len(msg.Body) == 0 {
-				if msg != nil && msg.Err != nil {
-					slog.Warn("TRUST subscription ended", "error", msg.Err)
-				}
-				break
-			}
-			if err := persistTrustFrame(database, msg.Body); err != nil {
-				slog.Error("Could not persist TRUST frame; reconnecting without acknowledgement", "error", err)
-				break
-			}
-			if err := conn.Ack(msg); err != nil {
-				slog.Error("Could not acknowledge persisted TRUST frame", "error", err)
-				break
-			}
-			if time.Since(lastPrune) >= 10*time.Minute {
-				cutoff := time.Now().UTC().Add(-retention)
-				result := database.Where("captured_at < ?", cutoff).Delete(&schedule.TrustMovement{})
-				if result.Error != nil {
-					slog.Warn("Could not prune expired TRUST movement rows", "error", result.Error)
-				} else if result.RowsAffected > 0 {
-					slog.Info("Pruned expired TRUST movements", "rows", result.RowsAffected, "retention_days", retentionDays)
-				}
-				if err := database.Where("updated_at < ?", cutoff).Delete(&schedule.TrustRun{}).Error; err != nil {
-					slog.Warn("Could not prune expired TRUST run mappings", "error", err)
-				}
-				lastPrune = time.Now()
-			}
-		}
-		_ = sub.Unsubscribe()
-		_ = conn.Disconnect()
-		time.Sleep(backoff)
-		backoff = min(backoff*2, maxBackoff)
-	}
 }
 
 // persistTrustFrame handles the persist trust frame behavior.
