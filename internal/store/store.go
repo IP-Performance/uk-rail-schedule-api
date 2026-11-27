@@ -27,15 +27,26 @@ func init() {
 
 // APIStatus holds summary counts returned by the /status endpoint.
 type APIStatus struct {
-	Version                      string
-	ScheduleFileCount            int64
-	VSTPCount                    int64
-	EarliestVSTP                 string
-	LatestVSTP                   string
-	VSTPCountLastHalfHour        int64
-	VSTPCountLastHour            int64
-	VSTPCountLastSixHours        int64
-	VSTPCountLastTwentyFourHours int64
+	Version                           string
+	ScheduleFileCount                 int64
+	ScheduleFeedUpdatedAt             string
+	VSTPCount                         int64
+	EarliestVSTP                      string
+	LatestVSTP                        string
+	VSTPCountLastHalfHour             int64
+	VSTPCountLastHour                 int64
+	VSTPCountLastSixHours             int64
+	VSTPCountLastTwentyFourHours      int64
+	TrustMovementsLastTwentyFourHours int64
+	TrustLatestCapturedAt             string
+	TrustLatestActualAt               string
+	DarwinTimingsLastTwentyFourHours  int64
+	DarwinLatestUpdatedAt             string
+	DarwinLatestActualAt              string
+	DarwinLatestForecastAt            string
+	TDPositionCount                   int64
+	TDLatestUpdatedAt                 string
+	TDLatestEventAt                   string
 }
 
 // Store wraps a GORM database handle and provides schedule query methods.
@@ -71,6 +82,16 @@ func (s *Store) GetStatus() (APIStatus, error) {
 		{"select count(*) from schedules where source = 'VSTP' and published_at > ?", &status.VSTPCountLastHour, []interface{}{time.Now().UTC().Add(-60 * time.Minute)}},
 		{"select count(*) from schedules where source = 'VSTP' and published_at > ?", &status.VSTPCountLastSixHours, []interface{}{time.Now().UTC().Add(-6 * time.Hour)}},
 		{"select count(*) from schedules where source = 'VSTP' and published_at > ?", &status.VSTPCountLastTwentyFourHours, []interface{}{time.Now().UTC().Add(-24 * time.Hour)}},
+		{"select count(*) from trust_movements where captured_at > ?", &status.TrustMovementsLastTwentyFourHours, []interface{}{time.Now().UTC().Add(-24 * time.Hour)}},
+		{"select coalesce(max(captured_at), '') from trust_movements", &status.TrustLatestCapturedAt, nil},
+		{"select coalesce(max(actual_timestamp), '') from trust_movements", &status.TrustLatestActualAt, nil},
+		{"select count(*) from darwin_timings where updated_at > ?", &status.DarwinTimingsLastTwentyFourHours, []interface{}{time.Now().UTC().Add(-24 * time.Hour)}},
+		{"select coalesce(max(updated_at), '') from darwin_timings", &status.DarwinLatestUpdatedAt, nil},
+		{"select coalesce(max(actual_time), '') from darwin_timings", &status.DarwinLatestActualAt, nil},
+		{"select coalesce(max(forecast_time), '') from darwin_timings", &status.DarwinLatestForecastAt, nil},
+		{"select count(*) from td_positions", &status.TDPositionCount, nil},
+		{"select coalesce(max(updated_at), '') from td_positions", &status.TDLatestUpdatedAt, nil},
+		{"select coalesce(max(event_at), '') from td_positions", &status.TDLatestEventAt, nil},
 	}
 
 	for _, q := range queries {

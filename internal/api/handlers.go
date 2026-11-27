@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -227,6 +228,11 @@ func (h *Handler) StatusCtx(next http.Handler) http.Handler {
 			telemetry.RecordError(r.Context(), "db")
 			http.Error(w, err.Error(), 500)
 			return
+		}
+		if h.ScheduleFeedFile != "" {
+			if info, statErr := os.Stat(h.ScheduleFeedFile); statErr == nil {
+				status.ScheduleFeedUpdatedAt = info.ModTime().UTC().Format(time.RFC3339)
+			}
 		}
 		ctx := context.WithValue(r.Context(), "status", status)
 		next.ServeHTTP(w, r.WithContext(ctx))

@@ -12,9 +12,9 @@ type DarwinTiming struct {
 	EventType     string     `gorm:"size:8;uniqueIndex:darwin_timing_key"`
 	RID           string     `gorm:"size:32;index"`
 	ActualTime    *time.Time `gorm:"index"`
-	ForecastTime  *time.Time
-	UpdatedAt     time.Time
-	ActualSet     bool `gorm:"-"`
-	ForecastSet   bool `gorm:"-"`
-	ActualRemoved bool `gorm:"-"`
+	ForecastTime  *time.Time `gorm:"index"`
+	UpdatedAt     time.Time  `gorm:"index"`
+	ActualSet     bool       `gorm:"-"`
+	ForecastSet   bool       `gorm:"-"`
+	ActualRemoved bool       `gorm:"-"`
 }

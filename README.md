@@ -175,8 +175,13 @@ The structure is similar to that described [here](https://wiki.openraildata.com/
 - Destination - Description of the destination station
 
 ### Status endpoint
- 
-/status - returns the status (currently just the number of schedules provided by each of the two sources - the json feed and vstp service)
+
+`/api/status/` returns schedule-source counts and the latest available freshness
+details for the data stored by the API. Depending on which feeds have been
+configured and received, this includes the CIF schedule file timestamp, VSTP
+updates, TRUST movement captures and event times, Darwin actual/forecast update
+times, and current TD positions. Missing timestamps mean no matching data is
+currently stored; they do not indicate whether a feed collector is connected.
 
 ### Refresh endpoint
 
