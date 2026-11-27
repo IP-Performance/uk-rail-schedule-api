@@ -71,8 +71,7 @@ func main() {
 	if connErr != nil {
 		slog.Warn("STOMP credentials not configured - VSTP feed will not be consumed", "error", connErr)
 	} else {
-		go internalsync.ListenForVSTP(database, stompURL, login, password, config.GetDataDir())
-		go internalsync.ListenForTrustMovements(database, stompURL, login, password)
+		go internalsync.ListenForNetworkRailFeeds(database, stompURL, login, password, config.GetDataDir())
 		go internalsync.RefreshSMARTReference(ctx, database, login, password)
 	}
 	darwinConfig, darwinEnabled, darwinErr := config.GetDarwinConsumerConfig()

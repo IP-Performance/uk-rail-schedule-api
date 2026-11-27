@@ -77,7 +77,10 @@ func processVSTPMessage(subscription *gostomp.Subscription, db *gorm.DB, dataDir
 		slog.Error("STOMP message body is empty - will stop consuming more messages", "msg", msg)
 		return errors.New("STOMP message body is empty")
 	}
+	return processVSTPFrame(msg, db, dataDir)
+}
 
+func processVSTPFrame(msg *gostomp.Message, db *gorm.DB, dataDir string) error {
 	slog.Debug("Got a message from VSTP subscription")
 
 	// Persist the raw message to disk so it can be replayed after a database deletion
